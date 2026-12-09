@@ -1,6 +1,8 @@
 # Tickets — v1.1: Classical ML Baseline
 
 > Tracer-bullet breakdown of `spec.md`, in dependency order (blockers first). Local reference only — not published to the issue tracker; copy these into GitHub issues by hand when you start each one.
+>
+> Status: ✅ all 5 tickets merged (PRs #25, #31, #32, #33, #34).
 
 ---
 
