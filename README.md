@@ -75,15 +75,15 @@ scraping → raw JSONL → annotation → train/val/test split
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Dataset — schema, scraping, annotation guide, human ceiling | 🔨 In progress |
-| 2 | Classical ML baseline | ⬜ Not started |
-| 3 | Prompted LLM + evaluation harness | ⬜ Not started |
+| 1 | Dataset — schema, scraping, annotation guide, human ceiling | 🔨 In progress (human ceiling deferred to v2) |
+| 2 | Classical ML baseline | ✅ Done — [report](docs/reports/v1.1-classical-baseline.md) |
+| 3 | Prompted LLM + evaluation harness | 🔜 Next (v1.2) |
 | 4 | LoRA fine-tuning | ⬜ Not started |
 | 5 | FastAPI service, Docker, CI/CD | ⬜ Not started |
 | 6 | Drift monitoring | ⬜ Not started |
 | 7 | MCP server | ⬜ Not started |
 
-Progress is tracked on the [project board](../../projects). Each milestone ships independently.
+Each milestone ships as one or more small versions (v1.1, v1.2, …). The detailed version plan and the decisions shared by all versions are in [`docs/planning/roadmap.md`](docs/planning/roadmap.md).
 
 ## Results
 
