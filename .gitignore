@@ -8,6 +8,9 @@ data/raw/
 data/interim/
 data/annotations/
 
+# Modeles entraines (regeneres par `python -m jobscope.train_baseline`)
+models/
+
 # Environments
 .env
 .venv
