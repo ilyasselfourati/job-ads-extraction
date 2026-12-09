@@ -5,6 +5,7 @@ Usage :
 """
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -31,7 +32,17 @@ def print_comparison(model_result: EvaluationResult, dummy_result: EvaluationRes
         print(f"{'  ' + label:<12}{score:>10.3f}{dummy_score:>10.3f}")
 
 
-def run_baseline(target: str, data_dir: Path, models_dir: Path) -> None:
+@dataclass
+class BaselineReport:
+    model: EvaluationResult
+    dummy: EvaluationResult
+
+
+def run_baseline(target: str, data_dir: Path, models_dir: Path) -> BaselineReport:
+    """Entraine, evalue et sauvegarde le modele pour `target`.
+
+    Les offres dont `target` est manquant sont ignorees, au train comme au test.
+    """
     train = pd.read_csv(data_dir / "train.csv")
     test = pd.read_csv(data_dir / "test.csv").dropna(subset=[target])
 
@@ -51,7 +62,10 @@ def run_baseline(target: str, data_dir: Path, models_dir: Path) -> None:
     print(f"[{target}] C={classifier.C}, class_weight={classifier.class_weight}")
 
     # 3. Evaluation sur le test, qu'on touche pour la premiere fois ici.
-    print_comparison(evaluate(classifier, X_test, y_test), evaluate(dummy, X_test, y_test))
+    report = BaselineReport(
+        model=evaluate(classifier, X_test, y_test),
+        dummy=evaluate(dummy, X_test, y_test),
+    )
 
     # 4. Sauvegarde.
     path = models_dir / f"{target}.joblib"
@@ -60,6 +74,7 @@ def run_baseline(target: str, data_dir: Path, models_dir: Path) -> None:
         path,
     )
     print(f"Modele sauvegarde dans {path}")
+    return report
 
 
 def main() -> None:
@@ -68,7 +83,8 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data/interim"))
     parser.add_argument("--models-dir", type=Path, default=Path("models"))
     args = parser.parse_args()
-    run_baseline(args.target, args.data_dir, args.models_dir)
+    report = run_baseline(args.target, args.data_dir, args.models_dir)
+    print_comparison(report.model, report.dummy)
 
 
 if __name__ == "__main__":
