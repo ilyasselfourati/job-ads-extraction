@@ -7,6 +7,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 
+from jobscope.model_selection import pick_simplest_within_one_std
+
 MAX_FEATURES_CANDIDATES = [50, 100, 150, 200, 300, None]
 
 def apply_cv_search_and_get_results(
@@ -33,12 +35,10 @@ def apply_cv_search_and_get_results(
 def get_best_max_features(
     cv_results: dict[int|None, tuple[float,float]]
 ) -> int|None:
-    best_mean, best_std = max(cv_results.values(), key=lambda ms: ms[0])
-    threshold = best_mean - best_std
-
-    eligible = [mf for mf, (mean, _) in cv_results.items() if mean >= threshold]
-    best_max_features = min(eligible, key=lambda mf: mf if mf is not None else float("inf"))
-    return best_max_features
+    # None = vocabulaire complet = le candidat le plus complexe.
+    return pick_simplest_within_one_std(
+        cv_results, complexity=lambda mf: mf if mf is not None else float("inf")
+    )
 
 
 def drop_rows_with_missing_values_on_target_series(
@@ -90,19 +90,34 @@ def vectorize_train_data_and_get_trained_vectorizer(
         description_clean = cleaned_description_by_target[target]
         description_vectorizer = description_vectorizer_by_target[target]
 
-        intitule_features = intitule_vectorizer.transform(features_data.loc[description_clean.index, "intitule"])
-        description_features = description_vectorizer.transform(description_clean)
-
-        combined_features = hstack([intitule_features, description_features]).toarray()
-        feature_names = [
-            f"intitule__{name}" for name in intitule_vectorizer.get_feature_names_out()
-        ] + [
-            f"description__{name}" for name in description_vectorizer.get_feature_names_out()
-        ]
-
         results[target] = TargetPreprocessingResult(
-            preprocessed_df=pd.DataFrame(combined_features, index=description_clean.index, columns=feature_names),
+            preprocessed_df=build_feature_matrix(
+                features_data.loc[description_clean.index],
+                intitule_vectorizer,
+                description_vectorizer,
+            ),
             description_vectorizer=description_vectorizer,
         )
 
     return results, intitule_vectorizer
+
+
+def build_feature_matrix(
+    features_data: pd.DataFrame,
+    intitule_vectorizer: TfidfVectorizer,
+    description_vectorizer: TfidfVectorizer,
+) -> pd.DataFrame:
+    """Transforme intitule + description avec des vectorizers DEJA entraines (transform, jamais fit).
+
+    Utilisee pour le train comme pour le test : les deux passent exactement par le meme chemin.
+    """
+    intitule_features = intitule_vectorizer.transform(features_data["intitule"])
+    description_features = description_vectorizer.transform(features_data["description"])
+
+    combined_features = hstack([intitule_features, description_features]).toarray()
+    feature_names = [
+        f"intitule__{name}" for name in intitule_vectorizer.get_feature_names_out()
+    ] + [
+        f"description__{name}" for name in description_vectorizer.get_feature_names_out()
+    ]
+    return pd.DataFrame(combined_features, index=features_data.index, columns=feature_names)

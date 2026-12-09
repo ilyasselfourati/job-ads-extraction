@@ -848,6 +848,7 @@ name = "jobscope"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "joblib" },
     { name = "pandas" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -873,6 +874,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "ipykernel", marker = "extra == 'dev'" },
+    { name = "joblib", specifier = ">=1.6.0" },
     { name = "matplotlib", marker = "extra == 'dev'" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "nbconvert", marker = "extra == 'dev'" },
