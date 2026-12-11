@@ -17,8 +17,8 @@ The project grows in small, independently shippable versions (`v1.1` → `v1.2` 
 | Version | Scope | Status | Folder |
 |---|---|---|---|
 | v1.1 | Classical ML baseline: TF-IDF + `LogisticRegression` on `seniority` and `home_office_policy` | ✅ Done | [`v1.1-classical-baseline/`](v1.1-classical-baseline/) — [report](../reports/v1.1-classical-baseline.md) |
-| v1.1.1 | Clean-up: wrap vectorizer + classifier in a sklearn `Pipeline` so CV scores are not optimistic; widen the `C` grid | ⬜ Next | — |
-| v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ⬜ To plan | — |
+| v1.1.1 | Clean-up: wrap vectorizer + classifier in a sklearn `Pipeline` so CV scores are not optimistic; widen the `C` grid | ✅ Done | [report, v1.1.1 section](../reports/v1.1-classical-baseline.md#v111-update-leak-free-cross-validation) |
+| v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ⬜ Next | — |
 | v1.3 | MLflow run tracking for both approaches | ⬜ To plan | — |
 | v1.x | FastAPI service + Docker | ⬜ To plan | — |
 | v2 | `salary_range` extraction, `skills` CRF extraction, human-ceiling re-annotation study, revisit `contract_type` | ⬜ To plan | — |
