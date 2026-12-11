@@ -18,6 +18,7 @@ The project grows in small, independently shippable versions (`v1.1` → `v1.2` 
 |---|---|---|---|
 | v1.1 | Classical ML baseline: TF-IDF + `LogisticRegression` on `seniority` and `home_office_policy` | ✅ Done | [`v1.1-classical-baseline/`](v1.1-classical-baseline/) — [report](../reports/v1.1-classical-baseline.md) |
 | v1.1.1 | Clean-up: wrap vectorizer + classifier in a sklearn `Pipeline` so CV scores are not optimistic; widen the `C` grid | ✅ Done | [report, v1.1.1 section](../reports/v1.1-classical-baseline.md#v111-update-leak-free-cross-validation) |
+| v1.1.2 | Foundations: labels validated against `schema.py`, train/test split moved from a notebook into `jobscope.dataset`, joint `GridSearchCV`, common `Extractor` interface and evaluation harness for all approaches | ✅ Done | [report, v1.1.2 section](../reports/v1.1-classical-baseline.md#v112-update-joint-hyperparameter-search) |
 | v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ⬜ Next | — |
 | v1.3 | MLflow run tracking for both approaches | ⬜ To plan | — |
 | v1.x | FastAPI service + Docker | ⬜ To plan | — |
@@ -33,7 +34,8 @@ These apply to every version unless its spec says otherwise, with a reason.
 ### Data
 
 - **Source**: 100 French job postings from the France Travail API, annotated by hand following [`annotation-guide.md`](../annotation-guide.md). Stored in `data/interim/annotated_data.csv`.
-- **Split**: one fixed 80/20 `train.csv`/`test.csv` split, stratified jointly on `seniority` × `home_office_policy`, `random_state=42`. **Every approach is evaluated on the same 20 test postings**, so differences between approaches come from the method, not the data.
+- **Loading**: always through `jobscope.dataset.load_labeled_postings`, which rejects any label not listed in `schema.py`.
+- **Split**: one fixed 80/20 `train.csv`/`test.csv` split, stratified jointly on `seniority` × `home_office_policy`, `random_state=42`, produced by `python -m jobscope.dataset`. **Every approach is evaluated on the same 20 test postings**, so differences between approaches come from the method, not the data.
 - **The test set is never used for choosing anything** (hyperparameters, prompts, examples in a prompt). It is only used for the final score.
 
 ### Target fields
@@ -51,11 +53,13 @@ These limitations are accepted, not bugs. Every report should restate them.
 
 - **Headline metric**: macro F1 per field, so rare classes count as much as the dominant one.
 - **Detail**: per-class F1 and the confusion matrix.
-- **Reference point**: a `DummyClassifier` (most frequent class) on the same test set. The v1.1 scores (`seniority` 0.521, `home_office_policy` 0.560) are the bar every later approach has to clear.
+- **Reference point**: a `DummyClassifier` (most frequent class) on the same test set. The classical baseline scores (`seniority` 0.639, `home_office_policy` 0.560, since v1.1.2) are the bar every later approach has to clear.
 
 ### Code
 
 - Reusable logic lives in importable modules under `src/jobscope/`. Notebooks are for exploration only and are not the deliverable.
+- **Every approach implements the `Extractor` interface** (`jobscope.extraction`): a list of `Posting` in, one `Extraction` per posting out, both defined in `schema.py`. Evaluation (`jobscope.evaluation`) and the future backend only talk to that interface, so approaches can be swapped without touching them. Fields an approach cannot predict stay `None`.
+- An approach is scored with `python -m jobscope.evaluation --approach <name>`, on the shared test set.
 - Trained artifacts are persisted (e.g. with `joblib`) so later versions can load them instead of retraining.
 
 ### Tests

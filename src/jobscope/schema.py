@@ -38,3 +38,22 @@ class JobPosting(BaseModel):
     home_office_policy: HomeOfficePolicy
     salary_range: SalaryRange | None = None
     skills: list[str] = []
+
+
+class Posting(BaseModel):
+    """Ce qu'une approche recoit : le texte brut d'une offre."""
+
+    intitule: str
+    description: str
+
+
+class Extraction(BaseModel):
+    """Ce qu'une approche renvoie pour une offre.
+
+    Un champ que l'approche ne sait pas (encore) predire reste a None. Les valeurs sont
+    forcement celles des enums ci-dessus : Pydantic refuse tout le reste.
+    """
+
+    seniority: Seniority | None = None
+    contract_type: ContractType | None = None
+    home_office_policy: HomeOfficePolicy | None = None

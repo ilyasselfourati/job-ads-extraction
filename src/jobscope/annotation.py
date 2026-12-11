@@ -1,4 +1,7 @@
-"""Export the cleaned corpus to a spreadsheet for manual annotation, and import it back."""
+"""Export the cleaned corpus to a spreadsheet for manual annotation.
+
+The annotated sheet is read back by `jobscope.dataset.load_labeled_postings`, which validates the labels.
+"""
 
 import argparse
 import csv
