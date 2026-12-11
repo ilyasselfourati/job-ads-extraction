@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 from jobscope.train_baseline import run_baseline
-from jobscope.training import load_artifacts
+from jobscope.training import load_model
 
 TARGET = "home_office_policy"
 
@@ -67,5 +67,6 @@ def test_run_baseline_saves_a_reloadable_home_office_policy_model(tmp_path: Path
 
     run_baseline(TARGET, tmp_path / "data", tmp_path / "models")
 
-    artifacts = load_artifacts(tmp_path / "models" / f"{TARGET}.joblib")
-    assert list(artifacts.classifier.classes_) == ["hybrid", "on_site"]
+    model = load_model(tmp_path / "models" / f"{TARGET}.joblib")
+    assert list(model.classes_) == ["hybrid", "on_site"]
+    assert list(model.predict(TEST[["intitule", "description"]].head(2))) == ["hybrid", "on_site"]

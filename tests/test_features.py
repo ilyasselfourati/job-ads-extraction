@@ -1,14 +1,11 @@
-from unittest.mock import patch
-
 import pandas as pd
 import pytest
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 from jobscope.features import (
     apply_cv_search_and_get_results,
+    build_text_features,
     drop_rows_with_missing_values_on_target_series,
     get_best_max_features,
-    vectorize_train_data_and_get_trained_vectorizer,
 )
 
 # 5 exemples par classe pour satisfaire StratifiedKFold(n_splits=5), avec des mots
@@ -93,59 +90,33 @@ def test_drop_rows_with_missing_values_on_target_series_keeps_x_and_y_aligned() 
     assert list(X_clean.index) == list(y_clean.index) == [0, 2]
 
 
-# 12 lignes (6 par classe) : StratifiedKFold(n_splits=5) exige au moins 5 exemples par
-# classe, meme apres avoir retire la ligne home_office_policy manquante (6 "x" / 5 "y").
-FIXTURE_DF = pd.DataFrame(
+TEXT_DF = pd.DataFrame(
     {
-        "intitule": ["developer informatique"] * 6 + ["chef marketing"] * 6,
-        "description": [
-            "python developer java",
-            "python developer sql",
-            "python manager node",
-            "python intern css",
-            "python lead ruby",
-            "python architect go",
-            "marketing sales growth",
-            "marketing sales plan",
-            "marketing lead ads",
-            "marketing growth hack",
-            "marketing plan brand",
-            "marketing director brand",
-        ],
-        "seniority": ["a"] * 6 + ["b"] * 6,
-        "home_office_policy": ["x"] * 6 + ["y"] * 5 + [None],
+        "intitule": ["developer informatique"] * 5 + ["chef marketing"] * 5,
+        "description": list(FIXTURE_X),
     }
 )
-TARGET_COLUMNS = ["seniority", "home_office_policy"]
 
 
-def test_preprocess_data_returns_one_entry_per_target_with_consistent_feature_dimensions() -> None:
-    results, intitule_vectorizer = vectorize_train_data_and_get_trained_vectorizer(FIXTURE_DF, FIXTURE_DF, TARGET_COLUMNS, [1, 2])
+def test_build_text_features_puts_intitule_and_description_side_by_side() -> None:
+    features = build_text_features(description_max_features=None).fit(TEXT_DF)
 
-    assert set(results.keys()) == set(TARGET_COLUMNS)
-    assert isinstance(intitule_vectorizer, TfidfVectorizer)
+    matrix = features.transform(TEXT_DF)
 
-    assert results["seniority"].preprocessed_df.shape[0] == 12
-    assert results["home_office_policy"].preprocessed_df.shape[0] == 11  # 1 ligne NaN retiree
-
-    for target in TARGET_COLUMNS:
-        expected_columns = len(intitule_vectorizer.get_feature_names_out()) + len(
-            results[target].description_vectorizer.get_feature_names_out()
-        )
-        assert results[target].preprocessed_df.shape[1] == expected_columns
+    intitule_vocabulary = features.named_transformers_["intitule"].vocabulary_
+    description_vocabulary = features.named_transformers_["description"].vocabulary_
+    assert matrix.shape == (10, len(intitule_vocabulary) + len(description_vocabulary))
 
 
-def test_preprocess_data_shares_one_vectorizer_when_targets_agree_on_max_features() -> None:
-    with patch("jobscope.features.get_best_max_features", side_effect=[50, 50]):
-        results, _ = vectorize_train_data_and_get_trained_vectorizer(FIXTURE_DF, FIXTURE_DF, TARGET_COLUMNS, [1, 2])
+def test_build_text_features_limits_only_the_description_vocabulary() -> None:
+    features = build_text_features(description_max_features=2).fit(TEXT_DF)
 
-    assert results["seniority"].description_vectorizer is results["home_office_policy"].description_vectorizer
+    assert len(features.named_transformers_["description"].vocabulary_) == 2
+    assert features.named_transformers_["intitule"].max_features is None
 
 
-def test_preprocess_data_uses_separate_vectorizers_when_targets_disagree_on_max_features() -> None:
-    with patch("jobscope.features.get_best_max_features", side_effect=[1, 2]):
-        results, _ = vectorize_train_data_and_get_trained_vectorizer(FIXTURE_DF, FIXTURE_DF, TARGET_COLUMNS, [1, 2])
+def test_build_text_features_is_not_fitted_until_the_pipeline_fits_it() -> None:
+    # C'est ce qui evite la fuite : le vocabulaire n'existe qu'apres .fit(), sur les offres recues.
+    features = build_text_features(description_max_features=2)
 
-    assert results["seniority"].description_vectorizer is not results["home_office_policy"].description_vectorizer
-    assert results["seniority"].description_vectorizer.max_features == 1
-    assert results["home_office_policy"].description_vectorizer.max_features == 2
+    assert not hasattr(features, "named_transformers_")
