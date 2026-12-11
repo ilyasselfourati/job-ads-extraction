@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from jobscope.train_baseline import run_baseline
 from jobscope.training import load_model
@@ -67,6 +68,14 @@ def test_run_baseline_saves_a_reloadable_home_office_policy_model(tmp_path: Path
 
     run_baseline(TARGET, tmp_path / "data", tmp_path / "models")
 
-    model = load_model(tmp_path / "models" / f"{TARGET}.joblib")
-    assert list(model.classes_) == ["hybrid", "on_site"]
-    assert list(model.predict(TEST[["intitule", "description"]].head(2))) == ["hybrid", "on_site"]
+    saved = load_model(tmp_path / "models" / f"{TARGET}.joblib")
+    assert saved.target == TARGET
+    assert list(saved.pipeline.classes_) == ["hybrid", "on_site"]
+    assert list(saved.pipeline.predict(TEST[["intitule", "description"]].head(2))) == ["hybrid", "on_site"]
+
+
+def test_run_baseline_refuses_an_unsupported_target(tmp_path: Path) -> None:
+    write_split(tmp_path / "data")
+
+    with pytest.raises(ValueError, match="contract_type"):
+        run_baseline("contract_type", tmp_path / "data", tmp_path / "models")
