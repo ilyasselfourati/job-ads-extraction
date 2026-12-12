@@ -5,6 +5,8 @@ sur le meme jeu de test : c'est ce qui rend la comparaison equitable.
 
 Usage :
     uv run python -m jobscope.evaluation --approach classical
+    uv run python -m jobscope.evaluation --approach prompted_llm
+    uv run python -m jobscope.evaluation --approach prompted_llm --split train  # mise au point du prompt
 """
 
 import argparse
@@ -60,28 +62,61 @@ def evaluate_extractor(
     return results
 
 
-def load_extractor(approach: str, models_dir: Path) -> Extractor:
-    """Une entree par approche. La v1.2 ajoutera "prompted_llm" ici."""
+APPROACHES = ["classical", "prompted_llm"]
+
+
+def load_extractor(
+    approach: str, models_dir: Path, model: str | None = None, data_dir: Path = Path("data/interim")
+) -> Extractor:
+    """Une entree par approche. Imports locaux : chaque approche n'installe que ce qu'elle utilise."""
     if approach == "classical":
         from jobscope.classical import ClassicalExtractor
 
         return ClassicalExtractor.load(models_dir)
+    if approach == "prompted_llm":
+        from jobscope.prompted_llm import DEFAULT_MODEL, PromptedLLMExtractor
+
+        return PromptedLLMExtractor.from_env(
+            model=model or DEFAULT_MODEL, cache_path=data_dir / "llm_cache.json"
+        )
     raise ValueError(f"Approche inconnue : {approach!r}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evalue une approche sur le jeu de test commun.")
-    parser.add_argument("--approach", required=True, choices=["classical"])
+    parser.add_argument("--approach", required=True, choices=APPROACHES)
+    parser.add_argument(
+        "--split",
+        choices=["test", "train"],
+        default="test",
+        help="train : pour mettre au point le prompt sans regarder le test",
+    )
+    parser.add_argument("--model", help="modele du LLM (prompted_llm uniquement)")
     parser.add_argument("--data-dir", type=Path, default=Path("data/interim"))
     parser.add_argument("--models-dir", type=Path, default=Path("models"))
     args = parser.parse_args()
 
-    test = load_labeled_postings(args.data_dir / "test.csv")
-    results = evaluate_extractor(load_extractor(args.approach, args.models_dir), test, SUPPORTED_TARGETS)
+    data = load_labeled_postings(args.data_dir / f"{args.split}.csv")
+    extractor = load_extractor(args.approach, args.models_dir, args.model, args.data_dir)
+    results = evaluate_extractor(extractor, data, SUPPORTED_TARGETS)
+    print(f"[{args.approach}] {len(data)} offres ({args.split})")
     for field, result in results.items():
         print(f"{field}: macro F1 {result.macro_f1:.3f}")
         for label, score in result.per_class_f1.items():
             print(f"  {label:<10}{score:.3f}")
+    print_llm_usage(extractor)
+
+
+def print_llm_usage(extractor: Extractor) -> None:
+    """Pour le LLM : combien d'appels payants, combien d'echecs, combien de tokens."""
+    from jobscope.prompted_llm import OpenAILabelingClient, PromptedLLMExtractor
+
+    if not isinstance(extractor, PromptedLLMExtractor):
+        return
+    print(f"Appels API : {extractor.api_calls} (le reste vient du cache), echecs : {extractor.failures}")
+    client = extractor.client
+    if isinstance(client, OpenAILabelingClient):
+        print(f"Tokens : {client.input_tokens} en entree, {client.output_tokens} en sortie")
 
 
 if __name__ == "__main__":

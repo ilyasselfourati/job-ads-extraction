@@ -19,8 +19,8 @@ The project grows in small, independently shippable versions (`v1.1` → `v1.2` 
 | v1.1 | Classical ML baseline: TF-IDF + `LogisticRegression` on `seniority` and `home_office_policy` | ✅ Done | [`v1.1-classical-baseline/`](v1.1-classical-baseline/) — [report](../reports/v1.1-classical-baseline.md) |
 | v1.1.1 | Clean-up: wrap vectorizer + classifier in a sklearn `Pipeline` so CV scores are not optimistic; widen the `C` grid | ✅ Done | [report, v1.1.1 section](../reports/v1.1-classical-baseline.md#v111-update-leak-free-cross-validation) |
 | v1.1.2 | Foundations: labels validated against `schema.py`, train/test split moved from a notebook into `jobscope.dataset`, joint `GridSearchCV`, common `Extractor` interface and evaluation harness for all approaches | ✅ Done | [report, v1.1.2 section](../reports/v1.1-classical-baseline.md#v112-update-joint-hyperparameter-search) |
-| v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ⬜ Next | — |
-| v1.3 | MLflow run tracking for both approaches | ⬜ To plan | — |
+| v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ✅ Done | [`v1.2-prompted-llm/`](v1.2-prompted-llm/) — [report](../reports/v1.2-prompted-llm.md) |
+| v1.3 | MLflow run tracking for both approaches | ⬜ Next | — |
 | v1.x | FastAPI service + Docker | ⬜ To plan | — |
 | v2 | `salary_range` extraction, `skills` CRF extraction, human-ceiling re-annotation study, revisit `contract_type` | ⬜ To plan | — |
 | later | LoRA fine-tuned small LLM, drift monitoring, MCP server | ⬜ Not scoped | — |
@@ -53,7 +53,7 @@ These limitations are accepted, not bugs. Every report should restate them.
 
 - **Headline metric**: macro F1 per field, so rare classes count as much as the dominant one.
 - **Detail**: per-class F1 and the confusion matrix.
-- **Reference point**: a `DummyClassifier` (most frequent class) on the same test set. The classical baseline scores (`seniority` 0.639, `home_office_policy` 0.560, since v1.1.2) are the bar every later approach has to clear.
+- **Reference point**: a `DummyClassifier` (most frequent class) on the same test set. The classical baseline scores (`seniority` 0.639, `home_office_policy` 0.560, since v1.1.2) were the bar the prompted LLM had to clear; since v1.2 the best scores are the LLM's (`seniority` 0.909, `home_office_policy` 1.000).
 
 ### Code
 
