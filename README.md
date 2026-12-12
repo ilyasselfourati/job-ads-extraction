@@ -77,7 +77,7 @@ scraping → raw JSONL → annotation → train/val/test split
 |---|---|---|
 | 1 | Dataset — schema, scraping, annotation guide, human ceiling | 🔨 In progress (human ceiling deferred to v2) |
 | 2 | Classical ML baseline | ✅ Done — [report](docs/reports/v1.1-classical-baseline.md) |
-| 3 | Prompted LLM + evaluation harness | 🔜 Next (v1.2) |
+| 3 | Prompted LLM + evaluation harness | ✅ Done — [report](docs/reports/v1.2-prompted-llm.md) |
 | 4 | LoRA fine-tuning | ⬜ Not started |
 | 5 | FastAPI service, Docker, CI/CD | ⬜ Not started |
 | 6 | Drift monitoring | ⬜ Not started |
