@@ -20,8 +20,8 @@ The project grows in small, independently shippable versions (`v1.1` → `v1.2` 
 | v1.1.1 | Clean-up: wrap vectorizer + classifier in a sklearn `Pipeline` so CV scores are not optimistic; widen the `C` grid | ✅ Done | [report, v1.1.1 section](../reports/v1.1-classical-baseline.md#v111-update-leak-free-cross-validation) |
 | v1.1.2 | Foundations: labels validated against `schema.py`, train/test split moved from a notebook into `jobscope.dataset`, joint `GridSearchCV`, common `Extractor` interface and evaluation harness for all approaches | ✅ Done | [report, v1.1.2 section](../reports/v1.1-classical-baseline.md#v112-update-joint-hyperparameter-search) |
 | v1.2 | Prompted LLM on the same two fields, output validated with Pydantic, compared to the v1.1 baseline | ✅ Done | [`v1.2-prompted-llm/`](v1.2-prompted-llm/) — [report](../reports/v1.2-prompted-llm.md) |
-| v1.3 | MLflow run tracking for both approaches | ⬜ Next | — |
-| v1.x | FastAPI service + Docker | ⬜ To plan | — |
+| v1.3 | MLflow run tracking for both approaches | ✅ Done | [`v1.3-mlflow/`](v1.3-mlflow/) — [report](../reports/v1.3-mlflow.md) |
+| v1.x | FastAPI service + Docker | ⬜ Next | — |
 | v2 | `salary_range` extraction, `skills` CRF extraction, human-ceiling re-annotation study, revisit `contract_type` | ⬜ To plan | — |
 | later | LoRA fine-tuned small LLM, drift monitoring, MCP server | ⬜ Not scoped | — |
 
@@ -61,6 +61,7 @@ These limitations are accepted, not bugs. Every report should restate them.
 - **Every approach implements the `Extractor` interface** (`jobscope.extraction`): a list of `Posting` in, one `Extraction` per posting out, both defined in `schema.py`. Evaluation (`jobscope.evaluation`) and the future backend only talk to that interface, so approaches can be swapped without touching them. Fields an approach cannot predict stay `None`.
 - An approach is scored with `python -m jobscope.evaluation --approach <name>`, on the shared test set.
 - Trained artifacts are persisted (e.g. with `joblib`) so later versions can load them instead of retraining.
+- Every training and evaluation run from the command line is logged to MLflow (`jobscope.tracking`, local `mlflow.db`; `--no-track` to skip). Compare runs with `bash cmds/mlflow_ui.sh`.
 
 ### Tests
 

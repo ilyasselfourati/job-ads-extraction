@@ -27,3 +27,4 @@ These files are local planning documents, written by hand as practice. They are 
 |---|---|
 | v1.1 — Classical ML baseline | [`v1.1-classical-baseline/`](v1.1-classical-baseline/) |
 | v1.2 — Prompted LLM | [`v1.2-prompted-llm/`](v1.2-prompted-llm/) |
+| v1.3 — MLflow run tracking | [`v1.3-mlflow/`](v1.3-mlflow/) |

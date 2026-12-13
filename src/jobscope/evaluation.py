@@ -18,7 +18,7 @@ import pandas as pd
 from sklearn.metrics import f1_score
 
 from jobscope.dataset import SUPPORTED_TARGETS, TEXT_COLUMNS, load_labeled_postings
-from jobscope.extraction import Extractor, postings_from_frame
+from jobscope.extraction import Describable, Extractor, RunInfo, postings_from_frame
 
 
 @dataclass
@@ -94,6 +94,7 @@ def main() -> None:
     parser.add_argument("--model", help="modele du LLM (prompted_llm uniquement)")
     parser.add_argument("--data-dir", type=Path, default=Path("data/interim"))
     parser.add_argument("--models-dir", type=Path, default=Path("models"))
+    parser.add_argument("--no-track", action="store_true", help="ne pas enregistrer le run dans MLflow")
     args = parser.parse_args()
 
     data = load_labeled_postings(args.data_dir / f"{args.split}.csv")
@@ -104,19 +105,15 @@ def main() -> None:
         print(f"{field}: macro F1 {result.macro_f1:.3f}")
         for label, score in result.per_class_f1.items():
             print(f"  {label:<10}{score:.3f}")
-    print_llm_usage(extractor)
 
+    info = extractor.run_info() if isinstance(extractor, Describable) else RunInfo()
+    for name, value in info.metrics.items():
+        print(f"{name}: {value:g}")
+    if not args.no_track:
+        from jobscope.tracking import log_evaluation
 
-def print_llm_usage(extractor: Extractor) -> None:
-    """Pour le LLM : combien d'appels payants, combien d'echecs, combien de tokens."""
-    from jobscope.prompted_llm import OpenAILabelingClient, PromptedLLMExtractor
-
-    if not isinstance(extractor, PromptedLLMExtractor):
-        return
-    print(f"Appels API : {extractor.api_calls} (le reste vient du cache), echecs : {extractor.failures}")
-    client = extractor.client
-    if isinstance(client, OpenAILabelingClient):
-        print(f"Tokens : {client.input_tokens} en entree, {client.output_tokens} en sortie")
+        run_id = log_evaluation(args.approach, args.split, results, info)
+        print(f"Run MLflow : {run_id}")
 
 
 if __name__ == "__main__":
