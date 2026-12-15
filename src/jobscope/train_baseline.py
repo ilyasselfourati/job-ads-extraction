@@ -7,6 +7,7 @@ Usage :
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from jobscope.dataset import SUPPORTED_TARGETS, TEXT_COLUMNS, load_labeled_postings
 from jobscope.evaluation import EvaluationResult, evaluate_predictions
@@ -25,6 +26,10 @@ def print_comparison(model_result: EvaluationResult, dummy_result: EvaluationRes
 class BaselineReport:
     model: EvaluationResult
     dummy: EvaluationResult
+    params: dict[str, Any]
+    cv_mean: float
+    cv_std: float
+    model_path: Path
 
 
 def run_baseline(target: str, data_dir: Path, models_dir: Path) -> BaselineReport:
@@ -45,16 +50,38 @@ def run_baseline(target: str, data_dir: Path, models_dir: Path) -> BaselineRepor
     print(f"[{target}] {model.params} (CV macro F1 {model.cv_mean:.3f} ± {model.cv_std:.3f})")
 
     # 2. Evaluation sur le test, qu'on touche pour la premiere fois ici.
+    path = models_dir / f"{target}.joblib"
     report = BaselineReport(
         model=evaluate_predictions(list(y_test), list(model.pipeline.predict(X_test))),
         dummy=evaluate_predictions(list(y_test), list(dummy.predict(X_test))),
+        params=model.params,
+        cv_mean=model.cv_mean,
+        cv_std=model.cv_std,
+        model_path=path,
     )
 
     # 3. Sauvegarde : le Pipeline (TF-IDF + classifieur) et ses metadonnees.
-    path = models_dir / f"{target}.joblib"
     save_model(model, target, path)
     print(f"Modele sauvegarde dans {path}")
     return report
+
+
+def log_training(target: str, report: BaselineReport) -> str:
+    """Un run MLflow par entrainement : hyperparametres retenus, score CV, scores test, modele."""
+    from jobscope.tracking import log_run, results_to_metrics
+
+    return log_run(
+        run_name=f"train-classical-{target}",
+        tags={"kind": "training", "approach": "classical", "target": target},
+        params={key.split("__")[-1]: value for key, value in report.params.items()},
+        metrics={
+            "cv_macro_f1_mean": report.cv_mean,
+            "cv_macro_f1_std": report.cv_std,
+            **results_to_metrics({target: report.model}, prefix="test_"),
+            **results_to_metrics({target: report.dummy}, prefix="dummy_"),
+        },
+        files=[report.model_path],
+    )
 
 
 def main() -> None:
@@ -62,9 +89,12 @@ def main() -> None:
     parser.add_argument("--target", required=True, choices=SUPPORTED_TARGETS)
     parser.add_argument("--data-dir", type=Path, default=Path("data/interim"))
     parser.add_argument("--models-dir", type=Path, default=Path("models"))
+    parser.add_argument("--no-track", action="store_true", help="ne pas enregistrer le run dans MLflow")
     args = parser.parse_args()
     report = run_baseline(args.target, args.data_dir, args.models_dir)
     print_comparison(report.model, report.dummy)
+    if not args.no_track:
+        print(f"Run MLflow : {log_training(args.target, report)}")
 
 
 if __name__ == "__main__":

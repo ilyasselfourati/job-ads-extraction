@@ -20,3 +20,8 @@ job_ads_ipynb
 .mypy_cache/
 .dmypy.json
 dmypy.json
+
+# Suivi des experiences MLflow (local)
+mlflow.db
+mlartifacts/
+mlruns/

@@ -88,3 +88,14 @@ def test_read_api_key_explains_what_to_do_when_the_key_is_missing(
 
     with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
         read_api_key()
+
+
+def test_run_info_reports_model_prompt_and_usage() -> None:
+    extractor = PromptedLLMExtractor(FakeClient())
+    extractor.extract(POSTINGS)
+
+    info = extractor.run_info()
+
+    assert info.params["model"] == "fake-model"
+    assert info.metrics["api_calls"] == 2.0
+    assert "home_office_policy" in info.texts["prompt.txt"]

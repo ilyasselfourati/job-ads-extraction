@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from mlflow.tracking import MlflowClient
 
-from jobscope.train_baseline import run_baseline
+from jobscope.train_baseline import log_training, run_baseline
 from jobscope.training import load_model
 
 TARGET = "home_office_policy"
@@ -79,3 +80,20 @@ def test_run_baseline_refuses_an_unsupported_target(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="contract_type"):
         run_baseline("contract_type", tmp_path / "data", tmp_path / "models")
+
+
+def test_log_training_records_hyperparameters_scores_and_model(
+    tmp_path: Path, local_mlflow: MlflowClient
+) -> None:
+    write_split(tmp_path / "data")
+    report = run_baseline(TARGET, tmp_path / "data", tmp_path / "models")
+
+    run = local_mlflow.get_run(log_training(TARGET, report))
+
+    # Les noms de sklearn ("clf__C") sont raccourcis ("C") pour rester lisibles dans l'interface.
+    assert set(run.data.params) == {"C", "class_weight", "max_features"}
+    assert run.data.metrics["test_home_office_policy_macro_f1"] == report.model.macro_f1
+    assert run.data.metrics["cv_macro_f1_mean"] == report.cv_mean
+    assert run.data.tags["kind"] == "training"
+    artifacts = [artifact.path for artifact in local_mlflow.list_artifacts(run.info.run_id)]
+    assert artifacts == [f"{TARGET}.joblib"]

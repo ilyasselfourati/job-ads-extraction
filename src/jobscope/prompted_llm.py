@@ -18,6 +18,7 @@ from typing import Protocol
 from dotenv import find_dotenv, load_dotenv
 from pydantic import BaseModel
 
+from jobscope.extraction import RunInfo
 from jobscope.schema import Extraction, HomeOfficePolicy, Posting, Seniority
 
 DEFAULT_MODEL = "gpt-6-luna"
@@ -152,6 +153,18 @@ class PromptedLLMExtractor:
 
     def extract(self, postings: Sequence[Posting]) -> list[Extraction]:
         return [self._extract_one(posting) for posting in postings]
+
+    def run_info(self) -> RunInfo:
+        """Modele, version du prompt, et ce que la derniere extraction a coute."""
+        metrics = {"api_calls": float(self.api_calls), "failures": float(self.failures)}
+        if isinstance(self.client, OpenAILabelingClient):
+            metrics["input_tokens"] = float(self.client.input_tokens)
+            metrics["output_tokens"] = float(self.client.output_tokens)
+        return RunInfo(
+            params={"model": self.client.model, "prompt_version": PROMPT_VERSION},
+            metrics=metrics,
+            texts={"prompt.txt": INSTRUCTIONS},
+        )
 
     def _extract_one(self, posting: Posting) -> Extraction:
         text = format_posting(posting)

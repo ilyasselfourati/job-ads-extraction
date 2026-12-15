@@ -38,3 +38,14 @@ def test_classical_extractor_rejects_a_field_missing_from_the_schema(
 
 def test_classical_extractor_handles_an_empty_batch() -> None:
     assert ClassicalExtractor({}).extract([]) == []
+
+
+def test_classical_extractor_describes_the_chosen_hyperparameters(
+    texts: pd.DataFrame, seniority: pd.Series, small_grid: dict[str, list[Any]]
+) -> None:
+    trained = train_classifier(texts, seniority, small_grid)
+
+    info = ClassicalExtractor({"seniority": trained.pipeline}).run_info()
+
+    assert info.params["seniority.C"] == trained.params["clf__C"]
+    assert set(info.params) == {"seniority.C", "seniority.class_weight", "seniority.max_features"}
