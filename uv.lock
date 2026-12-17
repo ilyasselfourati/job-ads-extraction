@@ -1618,6 +1618,7 @@ name = "jobscope"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "fastapi" },
     { name = "joblib" },
     { name = "mlflow" },
     { name = "openai" },
@@ -1628,10 +1629,12 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
 dev = [
+    { name = "httpx2" },
     { name = "ipykernel" },
     { name = "matplotlib" },
     { name = "mypy" },
@@ -1645,6 +1648,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2" },
     { name = "ipykernel", marker = "extra == 'dev'" },
     { name = "joblib", specifier = ">=1.6.0" },
     { name = "matplotlib", marker = "extra == 'dev'" },
@@ -1662,6 +1667,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.2" },
     { name = "scipy", specifier = ">=1.10" },
     { name = "scipy-stubs", marker = "extra == 'dev'" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 provides-extras = ["dev"]
 
