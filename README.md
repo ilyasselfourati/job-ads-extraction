@@ -79,7 +79,7 @@ scraping → raw JSONL → annotation → train/val/test split
 | 2 | Classical ML baseline | ✅ Done — [report](docs/reports/v1.1-classical-baseline.md) |
 | 3 | Prompted LLM + evaluation harness | ✅ Done — [report](docs/reports/v1.2-prompted-llm.md) |
 | 4 | LoRA fine-tuning | ⬜ Not started |
-| 5 | FastAPI service, Docker, CI/CD | ⬜ Not started |
+| 5 | FastAPI service, Docker, CI/CD | Local [FastAPI service](#api-locale) available |
 | 6 | Drift monitoring | ⬜ Not started |
 | 7 | MCP server | ⬜ Not started |
 
@@ -98,25 +98,85 @@ _Populated as milestones complete. Placeholder table below shows the intended re
 
 ## Getting started
 
-```bash
-git clone https://github.com/<user>/jobscope.git
-cd jobscope
-uv sync            # or: pip install -e ".[dev]"
-pytest
+### API locale
+
+Depuis la racine du dépôt, vérifiez la présence de `models/seniority.joblib` et
+`models/home_office_policy.joblib`. Ces fichiers locaux sont exclus de Git.
+Le serveur les charge une fois au démarrage, sans réentraînement.
+
+**Accès local.** Les pages `/docs` et `/openapi.json` sont publiques sur la machine.
+Tous les modes de `POST /extract` demandent une clé JobScope dans l'en-tête
+`X-API-Key`, y compris le mode classique. Le serveur refuse toute prédiction
+si `JOBSCOPE_API_KEY` est absente, vide ou identique à la clé OpenAI.
+Utilisez un fichier privé hors du dépôt, réservé à votre compte, contenant
+une seule ligne `JOBSCOPE_API_KEY=…` avec une valeur aléatoire de 32 octets
+encodée en hexadécimal. Les commandes suivantes supposent que ce fichier
+se trouve dans `$HOME\.jobscope\api.env`.
+
+```powershell
+uv sync --locked --extra dev
+uv run --no-sync --env-file "$HOME\.jobscope\api.env" python -m uvicorn jobscope.api.main:app --host 127.0.0.1 --port 8010 --workers 1
 ```
 
-Full usage documented once the API milestone lands.
+Copiez la clé JobScope dans le presse-papiers sans l'afficher dans PowerShell.
+
+```powershell
+(Get-Content -Raw "$HOME\.jobscope\api.env").Trim().Split('=', 2)[1] | Set-Clipboard
+```
+
+Ouvrez [Swagger UI](http://127.0.0.1:8010/docs), cliquez sur **Authorize**,
+collez la clé dans **JobScope**, puis cliquez sur **Authorize** et **Close**.
+Dépliez **POST /extract**, puis cliquez sur **Try it out** et **Execute**.
+L'exemple fonctionne sans clé OpenAI. Ne partagez pas la commande curl générée
+par Swagger car elle peut contenir votre clé JobScope.
+Le [schéma OpenAPI](http://127.0.0.1:8010/openapi.json) est également disponible.
+Pour arrêter le serveur dans le terminal, utilisez **Ctrl+C**.
+
+Voici le corps JSON de l’annonce proposée dans Swagger.
+
+```json
+{
+  "intitule": "Développeur Python senior",
+  "description": "6 ans d'expérience. Poste sur site à Lyon.",
+  "approach": "classical"
+}
+```
+
+Les deux textes sont obligatoires. Chaque approche renvoie `seniority`,
+`home_office_policy` et `duration_ms` (temps d'extraction hors attente du verrou).
+
+| `approach` | Comportement |
+| --- | --- |
+| `classical` (par défaut) | Les deux modèles locaux traitent l'annonce. |
+| `prompted_llm` | Le champ `cached` indique si le cache a évité un appel. |
+| `both` | Les deux résultats sont renvoyés. Si le LLM échoue, la réponse HTTP 200 conserve `classical` et ajoute `llm_error`. |
+
+Les modes avec LLM nécessitent `OPENAI_API_KEY` côté serveur (environnement ou
+`.env` local). Si le fichier se trouve dans un autre dossier, ajoutez
+`--env-file "C:\chemin\vers\le-projet\.env"` à la commande Uvicorn.
+Le cache reste dans le dossier de travail courant.
+Ne saisissez jamais la clé OpenAI dans Swagger. Une annonce absente du
+cache est transmise à OpenAI et peut entraîner des frais. Utilisez **un seul worker**
+et évitez toute évaluation écrivant simultanément dans `data/interim/llm_cache.json`.
+Les requêtes LLM sont traitées une par une pour protéger le cache et les compteurs.
+
+Une clé JobScope absente ou incorrecte donne HTTP 401, une configuration serveur
+invalide donne HTTP 503 et une annonce invalide donne HTTP 422.
+En mode LLM seul, une configuration indisponible
+donne HTTP 503 et une prédiction impossible ou incomplète donne HTTP 502.
+Pour exécuter les tests sans appeler le LLM, lancez `uv run --locked pytest`.
 
 ## Repository layout
 
 ```
-src/
+src/jobscope/
   schema.py            # Pydantic extraction schema — the contract
   scraping/            # collection scripts
-  models/              # A, B, C implementations behind a shared interface
-  evaluation/          # metrics, harness, report generation
+  classical.py         # scikit-learn pipelines
+  prompted_llm.py      # prompted LLM and response cache
+  evaluation.py        # metrics and evaluation
   api/                 # FastAPI service
-  mcp/                 # MCP server
+models/                # local joblib files (gitignored)
 data/
   annotations/         # committed
   raw/                 # gitignored
