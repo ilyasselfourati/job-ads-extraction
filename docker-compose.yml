@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      JOBSCOPE_TRACING: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
