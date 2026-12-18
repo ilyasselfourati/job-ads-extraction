@@ -17,13 +17,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from jobscope.api.demo import WebClient, read_posting
+from jobscope.api.tracing import TraceExporter, WebCache, analysis_trace, step
 from jobscope.api.usage import Usage
 from jobscope.classical import ClassicalExtractor
 from jobscope.extraction import Extractor
 from jobscope.prompted_llm import (
     DEFAULT_CACHE_PATH,
+    DEFAULT_MODEL,
+    PROMPT_VERSION,
     PromptedLLMExtractor,
-    ResponseCache,
 )
 from jobscope.schema import HomeOfficePolicy, Posting, Seniority
 
@@ -76,6 +78,13 @@ class Prediction(BaseModel):
     home_office_policy: HomeOfficePolicy
     duration_ms: float = Field(description="Durée de l'extraction en millisecondes.")
 
+    def trace_result(self) -> dict[str, object]:
+        return {
+            "seniority": self.seniority.value,
+            "home_office_policy": self.home_office_policy.value,
+            "duration_ms": round(self.duration_ms, 3),
+        }
+
 
 class LLMPrediction(Prediction):
     cached: bool = Field(description="Réponse lue dans le cache sans appel au LLM.")
@@ -100,7 +109,7 @@ def predict(extractor: Extractor, posting: Posting) -> Prediction:
 
 
 def web_extractor(usage: Usage) -> PromptedLLMExtractor:
-    return PromptedLLMExtractor(WebClient(usage), ResponseCache(DEFAULT_CACHE_PATH))
+    return PromptedLLMExtractor(WebClient(usage), WebCache(DEFAULT_CACHE_PATH))
 
 
 class LLMService:
@@ -143,7 +152,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ) from exc
     app.state.usage = Usage()
     app.state.llm = LLMService(app.state.usage)
-    yield
+    exporter = TraceExporter.from_env()
+    app.state.traces = exporter
+    try:
+        yield
+    finally:
+        if exporter is not None:
+            exporter.close()
 
 
 app = FastAPI(
@@ -192,26 +207,50 @@ def extract(body: ExtractRequest, request: Request) -> ExtractResponse:
     classique et précise la cause dans `llm_error`.
     """
     posting = Posting(intitule=body.intitule, description=body.description)
-    return run_extraction(request, posting, body.approach)
+    return run_extraction(request, posting, body.approach, "/extract")
 
 
 def run_extraction(
-    request: Request, posting: Posting, approach: str
+    request: Request,
+    posting: Posting,
+    approach: str,
+    route: Literal["/extract", "/demo/analyze"],
 ) -> ExtractResponse:
     response = ExtractResponse()
-    if approach in ("classical", "both"):
-        try:
-            response.classical = predict(request.app.state.classical, posting)
-        except Exception as exc:
-            raise HTTPException(500, "Échec de la prédiction classique.") from exc
-    if approach in ("prompted_llm", "both"):
-        try:
-            response.prompted_llm = request.app.state.llm.predict(posting)
-        except HTTPException as error:
-            if approach == "prompted_llm":
-                raise
-            response.llm_error = error.detail
-    return response
+    with analysis_trace(request.app.state.traces, route, approach) as root:
+        if approach in ("classical", "both"):
+            with step("classical.predict", "TOOL") as classic:
+                classic.attributes["jobscope.model"] = "TF-IDF + LogisticRegression"
+                try:
+                    response.classical = predict(request.app.state.classical, posting)
+                except Exception as exc:
+                    raise HTTPException(
+                        500, "Échec de la prédiction classique."
+                    ) from exc
+                classic.outputs = response.classical.trace_result()
+                root.outputs["classical"] = classic.outputs
+        if approach in ("prompted_llm", "both"):
+            try:
+                with step("prompted_llm", "CHAIN") as llm:
+                    llm.attributes.update(
+                        {
+                            "jobscope.model": DEFAULT_MODEL,
+                            "jobscope.prompt_version": PROMPT_VERSION,
+                        }
+                    )
+                    prediction: LLMPrediction = request.app.state.llm.predict(posting)
+                    response.prompted_llm = prediction
+                    llm.outputs = prediction.trace_result()
+                    llm.outputs["cached"] = prediction.cached
+                    root.outputs["prompted_llm"] = llm.outputs
+            except HTTPException as error:
+                if approach == "prompted_llm":
+                    raise
+                response.llm_error = error.detail
+                root.outputs.update(
+                    status="degraded", llm_error=f"http_{error.status_code}"
+                )
+        return response
 
 
 @app.post("/demo/analyze", include_in_schema=False, response_model_exclude_none=True)
@@ -221,7 +260,7 @@ def analyze(
     if not request.client:
         raise HTTPException(503, "Adresse du visiteur indisponible.")
     request.app.state.usage.reserve_visit(request.client.host)
-    return run_extraction(request, posting, "both")
+    return run_extraction(request, posting, "both", "/demo/analyze")
 
 
 DIST = Path("frontend/dist")
