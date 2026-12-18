@@ -1,0 +1,30 @@
+# Tout ce qui n'est pas listé ici est envoyé au « build context » de Docker.
+# Exclure les secrets, les environnements locaux et les fichiers régénérés.
+
+# Secrets
+.env
+*.env
+
+# Environnements et caches locaux
+.venv/
+**/__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Données privées et suivi local (les modèles, eux, sont copiés dans l'image)
+data/
+notebooks/
+mlflow.db
+mlartifacts/
+mlruns/
+
+# Outils et historique
+.git/
+.github/
+.claude/
+docs/
+tests/
