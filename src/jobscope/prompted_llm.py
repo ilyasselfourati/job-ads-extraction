@@ -75,11 +75,18 @@ class LabelingClient(Protocol):
 class OpenAILabelingClient:
     """Appelle l'API OpenAI (Responses API) avec une sortie structuree."""
 
-    def __init__(self, api_key: str, model: str = DEFAULT_MODEL) -> None:
-        from openai import OpenAI
+    def __init__(
+        self, api_key: str, model: str = DEFAULT_MODEL, *,
+        max_output_tokens: int | None = None,
+    ) -> None:
+        from openai import OpenAI, omit
 
         self.model = model
+        self.max_output_tokens = max_output_tokens if max_output_tokens is not None else omit
         self._client = OpenAI(api_key=api_key)
+        if max_output_tokens is not None:
+            # Une réservation de la démo couvre une seule tentative HTTP.
+            self._client = self._client.with_options(max_retries=0, timeout=20.0)
         self.input_tokens = 0
         self.output_tokens = 0
 
@@ -89,6 +96,7 @@ class OpenAILabelingClient:
             instructions=instructions,
             input=posting_text,
             text_format=LLMLabels,
+            max_output_tokens=self.max_output_tokens,
             store=False,
         )
         if response.usage is not None:

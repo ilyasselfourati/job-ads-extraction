@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #5738ed;
+  --color-muted: #596179;
+  --font-sans: "Inter Variable", Arial, sans-serif;
+}
+
+:root {
+  font-family: var(--font-sans);
+  font-size: clamp(14px, 1.042vw, 16px);
+  color: #12132b;
+  background: #f6f8fc;
+  -webkit-font-smoothing: antialiased;
+}
+body { margin: 0; min-width: 320px; }
+a, button { transition: color .16s ease, transform .16s ease, box-shadow .16s ease; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #977cff; outline-offset: 4px; }
+header { padding: 1.45rem 5.1vw; }
+.brand { font-size: 1.93rem; line-height: 1; letter-spacing: -.035em; gap: 1.12rem; }
+.brand img { width: 3.35rem; }
+.github { font-size: 1.36rem; gap: .45rem; letter-spacing: -.012em; }
+.github svg:first-child { font-size: 1.78rem; margin-right: .65rem; }
+.github svg:last-child { font-size: 1.55rem; }
+main { width: min(62.85rem, 90%); padding: 2rem 0 2.3rem; }
+.intro { padding-left: .72rem; margin-bottom: 2.25rem; }
+h1 { color: #22212c; font-size: 3.45rem; font-weight: 820; line-height: 1.18; letter-spacing: -.032em; }
+.intro p { margin-top: .52rem; color: var(--color-muted); font-size: 1.52rem; }
+.card {
+  background: #fff;
+  border-radius: 1.42rem;
+  border: 1px solid #d5daea;
+  box-shadow: 0 5px 12px #1b245008;
+  padding: 1.4rem 1.77rem 1.45rem;
+}
+label { font-size: 1.55rem; letter-spacing: -.03em; }
+.example { font-size: 1.26rem; font-weight: 500; text-decoration-thickness: 1px; }
+.example:hover, summary:hover { color: #3923bf; }
+textarea {
+  display: block;
+  width: 100%;
+  height: 9.55rem;
+  min-height: 7.5rem;
+  resize: vertical;
+  border: 1px solid #cfd5e5;
+  border-radius: .8rem;
+  padding: 1rem 1.25rem;
+  margin-top: 1.04rem;
+  font: inherit;
+  font-size: 1.36rem;
+  line-height: 1.46;
+  transition: box-shadow .2s ease, border-color .2s ease;
+}
+textarea::placeholder { color: #747c90; }
+textarea:focus { outline: none; border-color: #8a75f8; box-shadow: 0 0 0 3px #684deb15; }
+.actions { margin-top: 1.58rem; gap: 1rem; }
+#notice { font-size: .94rem; line-height: 1.45; color: var(--color-muted); max-width: 32rem; text-wrap: balance; }
+.submit {
+  min-width: 11.62rem;
+  min-height: 3.78rem;
+  padding: .8rem 1.3rem;
+  border-radius: .76rem;
+  font-size: 1.43rem;
+  line-height: 1;
+  background: linear-gradient(116deg, #5839f3, #6043ec);
+}
+.submit svg { font-size: 1.7rem; }
+.submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px #4c28e432; }
+.submit:active:not(:disabled) { transform: translateY(1px); }
+.submit:disabled { cursor: wait; opacity: .8; }
+.results { margin-top: 2.83rem; scroll-margin-bottom: 1rem; }
+.results, details[open] .card { animation: appear .24s ease-out; }
+@keyframes appear { from { opacity: 0; transform: translateY(5px); } }
+h2 { font-size: 2.21rem; font-weight: 800; letter-spacing: -.035em; line-height: 1.35; }
+table { font-size: 1.46rem; margin-top: .45rem; line-height: 1.35; }
+.field { width: 40.5%; }
+thead th:nth-child(2) { width: 33.5%; }
+td, th { padding: .96rem 1.22rem; overflow-wrap: anywhere; }
+thead th span { display: flex; align-items: center; gap: .95rem; letter-spacing: -.02em; }
+thead svg { font-size: 1.95rem; flex: none; }
+thead, tbody tr { border-bottom: 1px solid #d2d8e8; }
+tbody th, tfoot th { font-weight: 500; letter-spacing: -.02em; }
+tbody td { color: var(--color-accent); font-weight: 600; }
+.different { background: #f0efff; }
+.difference { display: inline-flex; margin-left: .9rem; align-items: center; gap: .3rem; vertical-align: middle; font-size: .86rem; font-weight: 600; letter-spacing: 0; color: #5640b1; }
+tfoot { font-size: 1.02rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.evaluation { margin-top: 2.55rem; }
+div:has(> .results) + .evaluation { margin-top: 1rem; }
+summary { color: #49536a; font-size: 1.2rem; }
+summary::-webkit-details-marker { display: none; }
+.evaluation .card { font-size: 1.07rem; padding: 1.9rem; }
+.evaluation h2 { font-size: 1.6rem; }
+.evaluation p { margin-top: .8rem; color: var(--color-muted); line-height: 1.6; }
+@media (max-height: 860px) and (min-width: 761px) {
+  main { padding-top: 1.15rem; }
+  .intro { margin-bottom: 1.65rem; }
+  .results { margin-top: 1.8rem; }
+  td, th { padding-block: .78rem; }
+}
+@media (max-width: 760px) {
+  header { padding: 1.5rem 5vw; }
+  .brand { font-size: 1.5rem; gap: .6rem; }
+  .brand img { width: 2.38rem; }
+  .github { font-size: 1.08rem; gap: .25rem; }
+  .github svg:first-child { font-size: 1.4rem; margin-right: .2rem; }
+  .github svg:last-child { font-size: 1.16rem; }
+  main { padding-top: 1.65rem; }
+  .intro { padding-left: 0; margin-bottom: 1.55rem; }
+  h1 { font-size: clamp(2rem, 7.8vw, 3.2rem); text-wrap: balance; }
+  .intro p { font-size: 1.17rem; line-height: 1.5; margin-top: .75rem; text-wrap: pretty; }
+  .card, .evaluation .card { padding: 1.2rem; border-radius: 1.1rem; }
+  label { font-size: 1.2rem; }
+  .example { font-size: 1rem; }
+  textarea { height: 12.5rem; font-size: 16px; padding: .85rem; }
+  .actions { margin-top: 1rem; flex-direction: column; align-items: stretch; }
+  #notice { font-size: .94rem; max-width: none; }
+  .submit { font-size: 1.24rem; min-height: 3.5rem; }
+  .results { margin-top: 2rem; }
+  h2 { font-size: 1.7rem; }
+  table { font-size: 1.04rem; }
+  .field { width: 35%; }
+  thead th:nth-child(2) { width: 34%; }
+  td, th { padding: .86rem .3rem; }
+  thead th span { gap: .3rem; flex-wrap: wrap; }
+  thead svg { font-size: 1.3rem; }
+  .difference { display: flex; margin: .25rem 0 0; font-size: .8rem; }
+  tfoot, #notice { font-size: .93rem; }
+  summary { font-size: 1.05rem; }
+  .evaluation { margin-top: 2rem; }
+}
+@media (max-width: 480px) {
+  thead th span { flex-direction: column; align-items: start; font-size: .96rem; }
+}
+@media (max-width: 360px) {
+  .card { padding: 1rem; }
+  label { font-size: 1.1rem; }
+  .example { font-size: .9rem; }
+  table { font-size: .96rem; }
+  thead th span { font-size: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after, *::before { animation: none !important; transition: none !important; }
+}

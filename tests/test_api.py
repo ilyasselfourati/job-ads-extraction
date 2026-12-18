@@ -34,7 +34,7 @@ def llm_factory(tmp_path: Path) -> Iterator[Mock]:
         seniority=Seniority.SENIOR, home_office_policy=HomeOfficePolicy.HYBRID
     )
     llm = PromptedLLMExtractor(client, ResponseCache(tmp_path / "cache.json"))
-    with patch.object(PromptedLLMExtractor, "from_env", return_value=llm) as factory:
+    with patch("jobscope.api.main.web_extractor", return_value=llm) as factory:
         yield factory
 
 

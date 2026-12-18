@@ -11,13 +11,20 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Security
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import APIKeyHeader
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from jobscope.api.demo import WebClient, read_posting
+from jobscope.api.usage import Usage
 from jobscope.classical import ClassicalExtractor
 from jobscope.extraction import Extractor
-from jobscope.prompted_llm import PromptedLLMExtractor
+from jobscope.prompted_llm import (
+    DEFAULT_CACHE_PATH,
+    PromptedLLMExtractor,
+    ResponseCache,
+)
 from jobscope.schema import HomeOfficePolicy, Posting, Seniority
 
 api_key_header = APIKeyHeader(
@@ -92,8 +99,13 @@ def predict(extractor: Extractor, posting: Posting) -> Prediction:
     )
 
 
+def web_extractor(usage: Usage) -> PromptedLLMExtractor:
+    return PromptedLLMExtractor(WebClient(usage), ResponseCache(DEFAULT_CACHE_PATH))
+
+
 class LLMService:
-    def __init__(self) -> None:
+    def __init__(self, usage: Usage) -> None:
+        self.usage = usage
         self.extractor: PromptedLLMExtractor | None = None
         self.lock = Lock()
 
@@ -102,7 +114,7 @@ class LLMService:
         with self.lock:
             if self.extractor is None:
                 try:
-                    self.extractor = PromptedLLMExtractor.from_env()
+                    self.extractor = web_extractor(self.usage)
                 except Exception as exc:
                     raise HTTPException(
                         503,
@@ -111,6 +123,8 @@ class LLMService:
             before = self.extractor.api_calls
             try:
                 result = predict(self.extractor, posting)
+            except HTTPException:
+                raise
             except Exception as exc:
                 raise HTTPException(502, "Échec du LLM ou réponse incomplète.") from exc
             return LLMPrediction(
@@ -127,7 +141,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "Chargement impossible. Vérifiez models/seniority.joblib, "
             "models/home_office_policy.joblib et la version de scikit-learn."
         ) from exc
-    app.state.llm = LLMService()
+    app.state.usage = Usage()
+    app.state.llm = LLMService(app.state.usage)
     yield
 
 
@@ -162,7 +177,9 @@ async def invalid_request(
     response_model_exclude_none=True,
     responses={
         401: {"description": "Clé JobScope absente ou incorrecte"},
+        413: {"description": "Annonce trop longue pour le LLM"},
         422: {"description": "Annonce ou approche invalide"},
+        429: {"description": "Plafond d’appels au LLM atteint"},
         500: {"description": "Échec du modèle classique"},
         502: {"description": "Échec de la prédiction LLM"},
         503: {
@@ -175,17 +192,47 @@ def extract(body: ExtractRequest, request: Request) -> ExtractResponse:
     classique et précise la cause dans `llm_error`.
     """
     posting = Posting(intitule=body.intitule, description=body.description)
+    return run_extraction(request, posting, body.approach)
+
+
+def run_extraction(
+    request: Request, posting: Posting, approach: str
+) -> ExtractResponse:
     response = ExtractResponse()
-    if body.approach in ("classical", "both"):
+    if approach in ("classical", "both"):
         try:
             response.classical = predict(request.app.state.classical, posting)
         except Exception as exc:
             raise HTTPException(500, "Échec de la prédiction classique.") from exc
-    if body.approach in ("prompted_llm", "both"):
+    if approach in ("prompted_llm", "both"):
         try:
             response.prompted_llm = request.app.state.llm.predict(posting)
         except HTTPException as error:
-            if body.approach == "prompted_llm":
+            if approach == "prompted_llm":
                 raise
             response.llm_error = error.detail
     return response
+
+
+@app.post("/demo/analyze", include_in_schema=False, response_model_exclude_none=True)
+def analyze(
+    request: Request, posting: Annotated[Posting, Depends(read_posting)]
+) -> ExtractResponse:
+    if not request.client:
+        raise HTTPException(503, "Adresse du visiteur indisponible.")
+    request.app.state.usage.reserve_visit(request.client.host)
+    return run_extraction(request, posting, "both")
+
+
+DIST = Path("frontend/dist")
+if (DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"))
+
+
+@app.get("/", include_in_schema=False)
+def homepage() -> FileResponse:
+    if not (DIST / "index.html").is_file():
+        raise HTTPException(
+            503, "Compilez l’interface avec npm run build dans frontend."
+        )
+    return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})

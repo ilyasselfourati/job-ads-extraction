@@ -98,6 +98,61 @@ _Populated as milestones complete. Placeholder table below shows the intended re
 
 ## Getting started
 
+### Démo locale JobScope
+
+La page React, TypeScript et Tailwind est servie par FastAPI. Depuis la racine
+du dépôt, installez les dépendances avec Node.js 22.12+ et npm puis compilez
+la page **avant** de démarrer Uvicorn.
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run build
+npm --prefix frontend test
+```
+
+Suivez les instructions de [l’API locale](#api-locale) ci-dessous pour les
+modèles et le serveur. Ouvrez [JobScope](http://127.0.0.1:8010/), collez une
+offre ou sélectionnez **Essayer un exemple**, puis **Analyser**. Si la première
+ligne est courte, elle sert d’intitulé. Pour un seul paragraphe, ses premiers
+mots servent d’intitulé et le texte complet reste la description.
+En développement, `npm --prefix frontend run dev` relaie `/demo` vers le serveur
+local sur le port 8010. Ne placez aucune clé dans le projet Vite.
+
+Les graphiques sont une transcription statique des deux évaluations de test
+du [rapport MLflow v1.3](docs/reports/v1.3-mlflow.md), vérifiée par Vitest.
+Aucune base MLflow n’est servie par l’application.
+
+#### Limites de la démo
+
+- Seul `POST /demo/analyze` accepte une analyse sans clé. Le corps JSON ne
+  contient que `text` (1 à 6 000 caractères, corps limité à 24 000 octets).
+  Chaque requête valide, même en cache, consomme une des **5 analyses par jour UTC**
+  pour l’adresse IPv4 ou le préfixe IPv6 /64 du visiteur. Un réseau partagé peut
+  donc partager le quota. Un changement de réseau peut changer ce compteur.
+  Gardez `--no-proxy-headers` pour ce lancement local.
+- Un verrou par processus protège le cache. Une transaction SQLite réserve
+  chaque tentative externe avant son envoi, y compris si elle échoue.
+  Les routes web partagent les plafonds suivants, configurables dans
+  l’environnement serveur avant le lancement.
+
+| Variable | Par défaut | Portée |
+| --- | ---: | --- |
+| `JOBSCOPE_LLM_DAILY_CALLS` | 10 | Tentatives par jour UTC |
+| `JOBSCOPE_LLM_TOTAL_CALLS` | 50 | Tentatives cumulées, tous jours et visiteurs confondus |
+
+Une valeur nulle, négative ou invalide bloque les nouvelles tentatives.
+Le texte formaté est limité à 12 000 octets UTF-8 en plus des consignes fixes.
+La sortie est limitée à 256 tokens par appel, sans réessai automatique.
+Ces bornes limitent les appels et leur taille. Le montant facturé dépend
+du tarif du fournisseur. Les commandes d’évaluation hors serveur ont leur propre usage.
+
+Conservez `data/interim/demo.sqlite3` entre les redémarrages. Cette base locale
+contient les compteurs et des empreintes d’adresses, sans texte d’annonce.
+Supprimer la base réinitialise le budget. En cas de panne du stockage,
+la démo refuse l’analyse. En cas de plafond LLM atteint, de clé OpenAI absente
+ou d’échec fournisseur, le résultat classique reste visible. Les réponses en
+cache restent utilisables dans la limite des cinq analyses.
+
 ### API locale
 
 Depuis la racine du dépôt, vérifiez la présence de `models/seniority.joblib` et
@@ -115,7 +170,7 @@ se trouve dans `$HOME\.jobscope\api.env`.
 
 ```powershell
 uv sync --locked --extra dev
-uv run --no-sync --env-file "$HOME\.jobscope\api.env" python -m uvicorn jobscope.api.main:app --host 127.0.0.1 --port 8010 --workers 1
+uv run --no-sync --env-file "$HOME\.jobscope\api.env" python -m uvicorn jobscope.api.main:app --host 127.0.0.1 --port 8010 --workers 1 --no-proxy-headers --no-access-log
 ```
 
 Copiez la clé JobScope dans le presse-papiers sans l'afficher dans PowerShell.
