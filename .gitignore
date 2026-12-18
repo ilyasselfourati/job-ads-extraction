@@ -25,6 +25,8 @@ dmypy.json
 mlflow.db
 mlartifacts/
 mlruns/
+data/mlflow.db
+data/mlartifacts/
 
 # Local web demo
 frontend/node_modules/
