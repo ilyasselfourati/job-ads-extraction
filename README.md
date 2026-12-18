@@ -213,6 +213,23 @@ Le cache reste dans le dossier de travail courant.
 Ne saisissez jamais la clé OpenAI dans Swagger. Une annonce absente du
 cache est transmise à OpenAI et peut entraîner des frais. Utilisez **un seul worker**
 et évitez toute évaluation écrivant simultanément dans `data/interim/llm_cache.json`.
+
+#### Traces MLflow (optionnel)
+
+Chaque requête à `POST /extract` ou `POST /demo/analyze` peut être envoyée comme
+trace à un serveur MLflow local (OTLP/HTTP). Les traces contiennent la route,
+l’approche, les labels prédits, les durées, le statut du cache et les tokens
+consommés, jamais le texte de l’annonce, les consignes, les clés ni l’adresse
+du visiteur. L’export tourne dans un fil séparé : un serveur MLflow absent
+n’affecte pas les réponses de l’API.
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `JOBSCOPE_TRACING` | désactivé | `1`, `true` ou `yes` active l’export |
+| `JOBSCOPE_MLFLOW_URI` | `http://127.0.0.1:5000` | Serveur MLflow, obligatoirement sur `localhost` |
+| `JOBSCOPE_MLFLOW_EXPERIMENT` | `jobscope` | Expérience cible, à créer avant le lancement |
+
+L’API ne crée jamais l’expérience : si elle n’existe pas, les traces sont ignorées.
 Les requêtes LLM sont traitées une par une pour protéger le cache et les compteurs.
 
 Une clé JobScope absente ou incorrecte donne HTTP 401, une configuration serveur

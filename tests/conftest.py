@@ -6,6 +6,12 @@ import pandas as pd
 import pytest
 from mlflow.tracking import MlflowClient
 
+
+@pytest.fixture(autouse=True)
+def disable_web_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Aucun test ne doit envoyer de traces au serveur de développement."""
+    monkeypatch.delenv("JOBSCOPE_TRACING", raising=False)
+
 # 5 offres par classe (minimum pour StratifiedKFold(n_splits=5)), classes faciles a separer.
 # Textes bruts : le Pipeline fait lui-meme le TF-IDF. Mots repetes pour respecter min_df=2.
 

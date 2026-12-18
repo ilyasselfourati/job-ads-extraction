@@ -3,9 +3,11 @@
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from jobscope.api.tracing import step
 from jobscope.api.usage import Usage
 from jobscope.prompted_llm import (
     DEFAULT_MODEL,
+    PROMPT_VERSION,
     LLMLabels,
     OpenAILabelingClient,
     read_api_key,
@@ -35,7 +37,36 @@ class WebClient:
                     503, "Le LLM n’est pas configuré sur le serveur."
                 ) from exc
         self.usage.reserve_call()
-        return self.client.label(instructions, posting_text)
+        # Le verrou de LLMService protège les compteurs cumulés. Un seul span
+        # de type LLM porte les tokens, après le cache et la réservation.
+        with step("openai.responses", "LLM") as span:
+            span.attributes.update(
+                {
+                    "mlflow.llm.model": self.model,
+                    "mlflow.llm.provider": "openai",
+                    "jobscope.prompt_version": PROMPT_VERSION,
+                }
+            )
+            before_in = self.client.input_tokens
+            before_out = self.client.output_tokens
+            labels = self.client.label(instructions, posting_text)
+            incoming = self.client.input_tokens - before_in
+            outgoing = self.client.output_tokens - before_out
+            if incoming or outgoing:
+                span.attributes["mlflow.chat.tokenUsage"] = {
+                    "input_tokens": incoming,
+                    "output_tokens": outgoing,
+                    "total_tokens": incoming + outgoing,
+                }
+            if labels is None:
+                span.failed = True
+                span.outputs["error"] = "no_labels"
+            else:
+                span.outputs.update(
+                    seniority=labels.seniority.value,
+                    home_office_policy=labels.home_office_policy.value,
+                )
+            return labels
 
 
 class DemoRequest(BaseModel):
